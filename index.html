@@ -99,6 +99,11 @@ section{margin-top:48px}
 .band{background:var(--band);color:var(--on-band);box-shadow:0 0 0 100vmax var(--band);clip-path:inset(0 -100vmax);padding:8px 0 40px}
 .band h1{color:var(--on-band);margin:36px 0 0}
 .band h1 em{font-style:normal;color:var(--on-band);opacity:.62}
+.wnav{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+.wnav button{min-height:44px;padding:0 14px;border:1px solid var(--band-line);border-radius:var(--r);background:transparent;color:var(--on-band);font:500 14px var(--body);cursor:pointer;transition:background-color .18s var(--out),border-color .18s var(--out)}
+.wnav button:hover{background:rgba(141,177,214,.5);border-color:var(--on-band)}
+.wnav #wnext{margin-left:auto}
+.wnav + .strip{margin-top:12px!important}
 .band .strip{margin-top:28px;border:1px solid var(--band-line);background:transparent}
 .band .strip .cell{border-color:var(--band-line)!important}
 .band .k,.band small{color:var(--on-band);opacity:.78}
@@ -376,6 +381,7 @@ details.set[open] summary .ico{transform:rotate(180deg)}
     <div class="band">
     <h1>Vem tippar <em>rätt?</em></h1>
     <p class="lastwin" id="lastwin" hidden></p>
+    <nav class="wnav" id="wnav" aria-label="Välj vecka" hidden><button type="button" id="wprev"></button><button type="button" id="wnext"></button></nav>
     <div class="strip" role="group" aria-label="Veckan i korthet">
       <div class="cell"><span class="k">Omgång</span><span class="v" id="s-week">–</span><small id="s-week2"></small></div>
       <div class="cell"><span class="k">Spelstopp</span><div id="clock" role="timer" aria-live="off"></div></div>
@@ -398,7 +404,7 @@ details.set[open] summary .ico{transform:rotate(180deg)}
         <div class="inline"><button class="btn small danger" id="delacc" type="button">Radera mitt konto</button><span class="status" id="delmsg" role="status"></span></div>
         <div id="admin" class="adm" hidden style="margin-top:56px">
           <h2>Admin</h2>
-          <p class="cap" style="margin:20px 0 4px">Facit för veckan. Fylls i automatiskt när liveresultat är kopplat.</p>
+          <p class="cap" style="margin:20px 0 4px"><span id="admweek">Facit för veckan</span>. Fylls i automatiskt när liveresultat är kopplat. Byt vecka med pilarna överst på sidan.</p>
           <div id="admrows"></div>
           <div class="inline"><button class="btn" id="saveres" type="button">Spara facit</button><span class="status" id="resmsg" role="status"></span></div>
           <p class="cap" style="margin:48px 0 12px">Ny vecka. Klistra in JSON med id, label, short, deadline och matches.</p>
@@ -679,7 +685,7 @@ details.set[open] summary .ico{transform:rotate(180deg)}
     renderComps();
     if(!W||!C){$('clock').className='clock';$('clock').textContent='Ingen vecka är upplagd än.';$('coupon').innerHTML='';$('dock').classList.add('gone');return}
     $('weeklabel').textContent=W.label;
-    renderStrip();renderClock();renderRowTabs();renderCoupon();renderBoard();renderAdmin();
+    renderWeekNav();renderStrip();renderClock();renderRowTabs();renderCoupon();renderBoard();renderAdmin();
     clearInterval(tick);tick=setInterval(renderClock,1000);
   }
 
@@ -854,6 +860,20 @@ details.set[open] summary .ico{transform:rotate(180deg)}
     $('dock').classList.toggle('gone',!o);
     if(wasOpen!==null&&wasOpen!==o){wasOpen=o;load();return}
     wasOpen=o;
+  }
+  /* ---------- byt vecka ---------- */
+  function wname(w){return (w.label.split('·')[0]||w.label).trim()}
+  function renderWeekNav(){
+    var i=weeks.indexOf(W),older=weeks[i+1],newer=i>0?weeks[i-1]:null,p=$('wprev'),n=$('wnext');
+    $('wnav').hidden=!older&&!newer;
+    p.hidden=!older;n.hidden=!newer;
+    if(older){p.textContent='← '+wname(older);p.setAttribute('aria-label','Visa '+wname(older));p.onclick=function(){goWeek(older)}}
+    if(newer){var last=i-1===0;n.textContent=(last?'Senaste veckan':wname(newer))+' →';n.setAttribute('aria-label','Visa '+(last?'senaste veckan, '+wname(newer):wname(newer)));n.onclick=function(){goWeek(newer)}}
+  }
+  function goWeek(w){
+    if(dirty&&!window.confirm('Du har ändringar som inte är sparade. Byta vecka ändå?'))return;
+    W=w;wasOpen=null;clockKey='';units=null;setupRows(true);
+    loadBoard().then(function(){render();announce('Visar '+W.label)});
   }
   function renderStrip(){
     if(!W||!C)return;
@@ -1128,6 +1148,7 @@ details.set[open] summary .ico{transform:rotate(180deg)}
   /* ---------- admin ---------- */
   function renderAdmin(){
     $('admin').hidden=!isAdmin;if(!isAdmin)return;
+    $('admweek').textContent='Facit för '+wname(W);
     var box=$('admrows');box.innerHTML='';var draft=(W.results||new Array(W.matches.length).fill('')).slice();
     W.matches.forEach(function(m,i){
       var row=el('div',null,'r2');row.append(el('span',(i+1)+'. '+m.h+' – '+m.a));
